@@ -12,12 +12,12 @@
 <meta property="og:url" content="http://hackll.com/2015/11/19/debounce-and-throttle/index.html">
 <meta property="og:site_name" content="Hackll.com">
 <meta property="og:description" content="在处理诸如 resize、scroll、mousemove 和 keydown/keyup/keypress 等事件的时候，通常我们不希望这些事件太过频繁地触发，尤其是监听程序中涉及到大量的计算或者有非常耗费资源的操作。 有多频繁呢？以 mousemove 为例，根据 DOM Level 3 的规定，「如果鼠标连续移动，那么浏览器就应该触发多个连续的 mousemove 事件」，这意味着浏览器会在">
-<meta property="og:image" content="http://7xir1p.com1.z0.glb.clouddn.com/debounce-vs-throttle-v1.png">
+<meta property="og:image" content="https://llh911001.github.io/images/debounce-and-throttle/debounce-vs-throttle-v1.png">
 <meta property="og:updated_time" content="2018-03-23T08:05:26.000Z">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Debounce 和 Throttle 的原理及实现">
 <meta name="twitter:description" content="在处理诸如 resize、scroll、mousemove 和 keydown/keyup/keypress 等事件的时候，通常我们不希望这些事件太过频繁地触发，尤其是监听程序中涉及到大量的计算或者有非常耗费资源的操作。 有多频繁呢？以 mousemove 为例，根据 DOM Level 3 的规定，「如果鼠标连续移动，那么浏览器就应该触发多个连续的 mousemove 事件」，这意味着浏览器会在">
-<meta name="twitter:image" content="http://7xir1p.com1.z0.glb.clouddn.com/debounce-vs-throttle-v1.png">
+<meta name="twitter:image" content="https://llh911001.github.io/images/debounce-and-throttle/debounce-vs-throttle-v1.png">
 <meta name="twitter:creator" content="@lilh42">
 <link rel="publisher" href="u/0/108755916357635545032">
   
@@ -156,7 +156,7 @@ html {background-color: white}</style>
 <figure class="highlight javascript"><table><tr><td class="gutter"><pre><div class="line">1</div><div class="line">2</div><div class="line">3</div></pre></td><td class="code"><pre><div class="line">$(<span class="built_in">document</span>).on(<span class="string">'mouvemove'</span>, throttle(<span class="function"><span class="keyword">function</span>(<span class="params">e</span>) </span>&#123;</div><div class="line">	<span class="comment">// 代码</span></div><div class="line">&#125;, <span class="number">250</span>))</div></pre></td></tr></table></figure>
 <h3 id="用例-1"><a href="#用例-1" class="headerlink" title="用例"></a>用例</h3><p><code>throttle</code> 常用的场景是限制 <code>resize</code> 和 <code>scroll</code> 的触发频率。以 <code>scroll</code> 为例，查看这个 <a href="http://codepen.io/llh911001/pen/MaxXPV?editors=101" target="_blank" rel="external">Demo</a> 感受下。</p>
 <h2 id="可视化解释"><a href="#可视化解释" class="headerlink" title="可视化解释"></a>可视化解释</h2><p>如果还是不能完全体会 <code>debounce</code> 和 <code>throttle</code> 的差异，可以到 <a href="http://demo.nimius.net/debounce_throttle/" target="_blank" rel="external">这个页面</a> 看一下两者可视化的比较。</p>
-<p><img src="http://7xir1p.com1.z0.glb.clouddn.com/debounce-vs-throttle-v1.png" alt="图片"></p>
+<p><img src="/images/debounce-and-throttle/debounce-vs-throttle-v1.png" alt="图片"></p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p><code>debounce</code> 强制函数在某段时间内只执行一次，<code>throttle</code> 强制函数以固定的速率执行。在处理一些高频率触发的 DOM 事件的时候，它们都能极大提高用户体验。</p>
 <h2 id="参考"><a href="#参考" class="headerlink" title="参考"></a>参考</h2><ol>
 <li><a href="http://unscriptable.com/2009/03/20/debouncing-javascript-methods/" target="_blank" rel="external">Debouncing Javascript Methods</a></li>
@@ -239,8 +239,8 @@ html {background-color: white}</style>
 </script>
 
 
-<script src="http://cdn.staticfile.org/jquery/2.1.1-rc2/jquery.min.js"></script>
-<script src="http://cdn.staticfile.org/scrollReveal.js/0.1.2/scrollReveal.min.js"></script>
+<script src="https://cdn.staticfile.org/jquery/2.1.1-rc2/jquery.min.js"></script>
+<script src="https://cdn.staticfile.org/scrollReveal.js/0.1.2/scrollReveal.min.js"></script>
 
   <link rel="stylesheet" href="/fancybox/jquery.fancybox.css">
   <script src="/fancybox/jquery.fancybox.pack.js"></script>
