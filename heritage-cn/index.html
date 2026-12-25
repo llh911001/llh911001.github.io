@@ -1275,6 +1275,8 @@ const initializeAtlas = () => {
       const recordMarkers = [];
       for (const point of visiblePoints(record)) {
         const marker = L.circleMarker(point.mapCoordinates, { renderer, radius: map.getZoom() < 6 ? 2.8 : 4, color: "#fffaf0", weight: 0.7, fillColor: category.color, fillOpacity: 0.83, bubblingMouseEvents: false });
+        marker.recordId = record.id;
+        marker.recordPoint = point;
         marker.bindTooltip(escape(record.name), { direction: "top", className: "heritage-tip", offset: [0, -4] });
         marker.on("click", () => openDetail(record.id, point));
         marker.addTo(markerGroup);
@@ -1539,6 +1541,64 @@ const initializeAtlas = () => {
     if (event.key === "Escape") { closeDetail(); toggleSidebar(false); }
     if (event.key === "/" && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) { event.preventDefault(); toggleSidebar(true); elements.search.focus(); }
   });
+  const coarsePointer = window.matchMedia("(pointer: coarse)");
+  let tapPointer = null;
+
+  function expandedTapEnabled() {
+    return coarsePointer.matches || window.innerWidth <= 760;
+  }
+
+  function tapSlopPx() {
+    if (!expandedTapEnabled()) return 0;
+    const zoom = map.getZoom();
+    if (zoom < 5) return 8;
+    if (zoom < 7) return 12;
+    if (zoom < 10) return 16;
+    return 20;
+  }
+
+  function nearestMarkerAt(containerPoint, maxDistance) {
+    let nearest = null;
+    let nearestDistance = maxDistance;
+    for (const recordMarkers of markers.values()) {
+      for (const marker of recordMarkers) {
+        const distance = map.latLngToContainerPoint(marker.getLatLng()).distanceTo(containerPoint);
+        if (distance <= nearestDistance) {
+          nearestDistance = distance;
+          nearest = marker;
+        }
+      }
+    }
+    return nearest;
+  }
+
+  const mapContainer = map.getContainer();
+  mapContainer.addEventListener("pointerdown", event => {
+    tapPointer = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  }, true);
+  mapContainer.addEventListener("pointerup", event => {
+    if (tapPointer && tapPointer.id === event.pointerId) tapPointer.up = { x: event.clientX, y: event.clientY };
+  }, true);
+  mapContainer.addEventListener("click", event => {
+    const slop = tapSlopPx();
+    if (!slop) return;
+    if (event.target.closest(".leaflet-control")) return;
+    const start = tapPointer;
+    const end = start?.up ?? { x: event.clientX, y: event.clientY };
+    if (start) {
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      if (dx * dx + dy * dy > 144) return;
+    }
+    const rect = mapContainer.getBoundingClientRect();
+    const containerPoint = L.point(event.clientX - rect.left, event.clientY - rect.top);
+    const nearest = nearestMarkerAt(containerPoint, slop);
+    if (!nearest) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openDetail(nearest.recordId, nearest.recordPoint);
+  }, true);
+
   map.on("zoomend", () => {
     const radius = map.getZoom() < 6 ? 2.8 : 4;
     for (const recordMarkers of markers.values()) for (const marker of recordMarkers) marker.setRadius(radius);
