@@ -708,6 +708,19 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .region-fields select,.batch-field select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M.5.5 4 4 7.5.5' fill='none' stroke='%23263d35' stroke-width='1'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 4px center;background-size:8px 5px}
 @media(max-width:760px){.masthead-caption{display:block;padding-left:12px;margin-left:12px}.masthead-caption>span{font-size:10px;letter-spacing:0;white-space:nowrap}}
 </style>
+  <style>
+    .section-heading-actions{display:flex;align-items:center;gap:12px}
+    .filter-toggle{display:none;border:0;background:none;padding:6px 0;font-size:11px;white-space:nowrap;color:var(--muted);align-items:center;gap:4px}
+    .filter-toggle:hover{color:var(--rust)}
+    @media(max-width:760px){
+      .filter-toggle{display:inline-flex;min-height:32px;padding:4px 0}
+      .sidebar.filters-collapsed .search-box,
+      .sidebar.filters-collapsed .region-fields,
+      .sidebar.filters-collapsed .filter-row,
+      .sidebar.filters-collapsed .category-filters{display:none}
+      .sidebar.filters-collapsed .sidebar-top{padding-bottom:10px}
+    }
+  </style>
 </head>
 <body>
   <div id="page-loading" role="status" aria-live="polite" aria-busy="true">
@@ -897,7 +910,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <main class="workspace">
     <aside class="sidebar" id="sidebar" aria-label="文物检索与名录">
       <div class="sidebar-top">
-        <div class="section-heading"><h1>寻访国保</h1><button class="text-button muted" id="clear-filters">重置 <span aria-hidden="true">↺</span></button></div>
+        <div class="section-heading"><h1>寻访国保</h1><div class="section-heading-actions"><button class="text-button muted" id="clear-filters">重置 <span aria-hidden="true">↺</span></button><button class="filter-toggle" id="filter-toggle" type="button" aria-expanded="true" aria-controls="search province city batch categories" aria-label="收起筛选"><span class="filter-toggle-label">收起</span><span class="filter-toggle-icon" aria-hidden="true">▴</span></button></div></div>
         <p class="intro">从一座古寺、一段城墙，走近历史。</p>
         <label class="search-box" for="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 5 5"/></svg>
@@ -1499,6 +1512,18 @@ const initializeAtlas = () => {
   });
   elements.detail.addEventListener("click", event => { if (event.target.closest("#detail-close")) closeDetail(); });
   document.getElementById("clear-filters").addEventListener("click", clearFilters);
+  const filterToggle = document.getElementById("filter-toggle");
+  function setFiltersCollapsed(collapsed) {
+    elements.sidebar.classList.toggle("filters-collapsed", collapsed);
+    if (!filterToggle) return;
+    filterToggle.setAttribute("aria-expanded", String(!collapsed));
+    filterToggle.setAttribute("aria-label", collapsed ? "展开筛选" : "收起筛选");
+    filterToggle.querySelector(".filter-toggle-label").textContent = collapsed ? "展开" : "收起";
+    filterToggle.querySelector(".filter-toggle-icon").textContent = collapsed ? "▾" : "▴";
+  }
+  filterToggle?.addEventListener("click", () => {
+    setFiltersCollapsed(!elements.sidebar.classList.contains("filters-collapsed"));
+  });
   document.getElementById("brand-home").addEventListener("click", event => { event.preventDefault(); clearFilters(); });
   document.getElementById("fit-all").addEventListener("click", fitSelection);
   document.getElementById("boundaries-toggle").addEventListener("click", event => { state.boundaries = !state.boundaries; event.currentTarget.setAttribute("aria-pressed", String(state.boundaries)); createCityBoundaries(); createLabels(); });
@@ -1513,7 +1538,7 @@ const initializeAtlas = () => {
   document.addEventListener("keydown", event => {
     if (event.isComposing || searchComposing) return;
     if (event.key === "Escape") { closeDetail(); toggleSidebar(false); }
-    if (event.key === "/" && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) { event.preventDefault(); toggleSidebar(true); elements.search.focus(); }
+    if (event.key === "/" && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) { event.preventDefault(); toggleSidebar(true); setFiltersCollapsed(false); elements.search.focus(); }
   });
   const coarsePointer = window.matchMedia("(pointer: coarse)");
   let tapPointer = null;
