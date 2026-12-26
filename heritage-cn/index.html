@@ -936,8 +936,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         </div>
         <div class="category-filters" id="categories" role="group" aria-label="文物类别"></div>
       </div>
-      <div class="results-bar"><div><strong id="result-count">—</strong> <span>条名录</span></div></div>
-      <div class="result-list" id="results" aria-label="筛选结果"></div>
+      <div class="results-bar"><div><strong id="result-count">—</strong> <span>条视野内名录</span></div></div>
+      <div class="result-list" id="results" aria-label="当前地图视野内的文物"></div>
     </aside>
     <section class="map-section" aria-label="全国文物地图">
       <div id="map" role="application" aria-label="可缩放的文物地图；也可用左侧名录访问每一条文物"></div>
@@ -1010,7 +1010,9 @@ const initializeAtlas = () => {
   const districtGroup = L.layerGroup().addTo(map);
   const selectionGroup = L.layerGroup().addTo(map);
   let filtered = atlas.records;
+  let listed = atlas.records;
   let markers = new Map();
+  let viewportListFrame = 0;
   let searchTimer;
   let searchComposing = false;
   let toastTimer;
@@ -1295,13 +1297,39 @@ const initializeAtlas = () => {
     }
   }
 
+  function pointInVisibleMap(coordinates) {
+    const point = map.latLngToContainerPoint(coordinates);
+    const size = map.getSize();
+    return point.x >= 0 && point.y >= 0 && point.x <= size.x && point.y <= size.y;
+  }
+
+  function recordInVisibleMap(record) {
+    return visiblePoints(record).some(point => pointInVisibleMap(point.mapCoordinates));
+  }
+
+  function refreshViewportList({ resetScroll = false } = {}) {
+    const scrollTop = resetScroll ? 0 : elements.results.scrollTop;
+    listed = filtered.filter(recordInVisibleMap);
+    elements["result-count"].textContent = number(listed.length);
+    renderList();
+    elements.results.scrollTop = scrollTop;
+  }
+
+  function scheduleViewportList() {
+    if (viewportListFrame) return;
+    viewportListFrame = requestAnimationFrame(() => {
+      viewportListFrame = 0;
+      refreshViewportList();
+    });
+  }
+
   function renderList() {
-    const visible = filtered.slice(0, state.limit);
+    const visible = listed.slice(0, state.limit);
     elements.results.innerHTML = visible.map(record => {
       const category = categoryById.get(record.type) ?? categories[5];
       return `<button class="result-card${record.id === state.selected ? " selected" : ""}" data-id="${record.id}" aria-label="${escape(record.name)}，${escape(record.province)}${hasCoordinates(record) ? "，查看地图与详情" : "，坐标待补充，查看详情"}" style="--category:${category.color}"><span class="result-symbol" aria-hidden="true">${category.symbol}</span><span class="result-main"><span class="result-name">${escape(record.name)}</span><span class="result-meta">${escape(record.province)} · ${escape(record.location || "所在地待核对")}</span><span class="result-tags"><span class="category-tag">${category.name}</span><span>${escape(batchNames[record.batch] || "批次待核对")}</span>${!hasCoordinates(record) ? '<span class="pending-tag">待定位</span>' : ""}</span></span><span class="result-arrow" aria-hidden="true">↗</span></button>`;
-    }).join("") + (filtered.length > state.limit ? `<button class="load-more" id="load-more">继续浏览 · 还有 ${number(filtered.length - state.limit)} 条 ↓</button>` : "");
-    if (!filtered.length) elements.results.innerHTML = '<div class="empty-results"><strong>暂未寻得</strong><p>试试更短的关键词，<br>或取消部分筛选条件。</p><button class="text-button" id="empty-clear">清除筛选 ↺</button></div>';
+    }).join("") + (listed.length > state.limit ? `<button class="load-more" id="load-more">继续浏览 · 还有 ${number(listed.length - state.limit)} 条 ↓</button>` : "");
+    if (!listed.length) elements.results.innerHTML = filtered.length ? '<div class="empty-results"><strong>当前视野暂无文物</strong><p>移动或缩小地图，<br>即可看到这一区域的名录。</p><button class="text-button" id="empty-fit">查看当前筛选点位</button></div>' : '<div class="empty-results"><strong>暂未寻得</strong><p>试试更短的关键词，<br>或取消部分筛选条件。</p><button class="text-button" id="empty-clear">清除筛选 ↺</button></div>';
     for (const button of elements.results.querySelectorAll(".result-card")) {
       const record = byId.get(button.dataset.id);
       if (record.points.length && !hasCoordinates(record)) {
@@ -1331,16 +1359,15 @@ const initializeAtlas = () => {
   function applyFilters(fit = false) {
     filtered = filterRecords();
     state.limit = 80;
-    elements.results.scrollTop = 0;
     if (state.selected && !filtered.some(record => record.id === state.selected)) closeDetail();
-    renderList();
+    refreshViewportList({ resetScroll: true });
     createMarkers();
     provinces.setStyle(provinceStyle);
     createLabels();
     createCityBoundaries();
     const points = filtered.reduce((total, record) => total + visiblePoints(record).length, 0);
-    elements["result-count"].textContent = number(filtered.length);
     elements["map-status-text"].textContent = `当前筛选 ${number(filtered.length)} 条 / 地图 ${number(points)} 个点`;
+    scheduleViewportList();
     elements.categories.querySelectorAll("button").forEach(button => {
       const selected = button.dataset.category === state.category;
       button.classList.toggle("active", selected);
@@ -1348,6 +1375,7 @@ const initializeAtlas = () => {
     });
     writeHash();
     if (fit) fitSelection();
+    else scheduleViewportList();
   }
 
   function heritageArtwork() {
@@ -1431,6 +1459,7 @@ const initializeAtlas = () => {
     document.getElementById("detail-name").focus({ preventScroll: true });
     if (locate && point) locateReferencePoint(point.mapCoordinates);
     if (window.innerWidth <= 760) toggleSidebar(false);
+    scheduleViewportList();
     writeHash();
   }
 
@@ -1443,6 +1472,7 @@ const initializeAtlas = () => {
     elements.results.querySelectorAll(".selected").forEach(button => button.classList.remove("selected"));
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     previousFocus = null;
+    scheduleViewportList();
     writeHash();
   }
 
@@ -1470,6 +1500,7 @@ const initializeAtlas = () => {
     elements["mobile-toggle"].setAttribute("aria-expanded", String(open));
     elements["mobile-toggle"].innerHTML = open ? "收起名录 <span>↓</span>" : "检索与名录 <span>↑</span>";
     syncSidebarAccessibility(open);
+    scheduleViewportList();
   }
 
   function showToast(message) {
@@ -1545,6 +1576,7 @@ const initializeAtlas = () => {
     if (button) openDetail(button.dataset.id, null, true);
     if (event.target.closest("#load-more")) { state.limit += 80; renderList(); }
     if (event.target.closest("#empty-clear")) clearFilters();
+    if (event.target.closest("#empty-fit")) fitSelection();
   });
   elements.detail.addEventListener("click", event => { if (event.target.closest("#detail-close")) closeDetail(); });
   document.getElementById("clear-filters").addEventListener("click", clearFilters);
@@ -1641,9 +1673,11 @@ const initializeAtlas = () => {
     for (const recordMarkers of markers.values()) for (const marker of recordMarkers) marker.setRadius(radius);
     createCityBoundaries();
   });
-  map.on("moveend resize", () => { createDistrictBoundaries(); scheduleLabels(); });
+  map.on("move zoom zoomend zoomanim resize", scheduleViewportList);
+  map.on("moveend resize", () => { createDistrictBoundaries(); scheduleLabels(); scheduleViewportList(); });
+  elements.sidebar.addEventListener("transitionend", event => { if (event.target === elements.sidebar) scheduleViewportList(); });
   map.on("mousemove", event => { document.getElementById("cursor-coordinates").textContent = `${event.latlng.lat.toFixed(3)}° N / ${event.latlng.lng.toFixed(3)}° E · 图面坐标`; });
-  new ResizeObserver(() => map.invalidateSize()).observe(document.querySelector(".map-section"));
+  new ResizeObserver(() => { map.invalidateSize(); scheduleViewportList(); }).observe(document.querySelector(".map-section"));
   window.addEventListener("hashchange", () => { const selected = readHash(); closeDetail(); applyFilters(true); if (selected && filtered.some(record => record.id === selected)) openDetail(selected, null, true); });
   fillProvinces();
   fillCategories();
@@ -1651,7 +1685,7 @@ const initializeAtlas = () => {
   map.fitBounds(provinces.getBounds(), { paddingTopLeft: [30, 105], paddingBottomRight: [35, 65], animate: false });
   applyFilters(Boolean(state.province || state.query));
   if (initialSelected && filtered.some(record => record.id === initialSelected)) openDetail(initialSelected, null, true);
-  window.atlasDiagnostics = () => ({ records: atlas.records.length, filtered: filtered.length, located: filtered.filter(hasCoordinates).length, points: filtered.reduce((total, record) => total + visiblePoints(record).length, 0), selected: state.selected, province: state.province, city: state.city, markerCount: markerGroup.getLayers().length, districtCount: districtGroup.getLayers().reduce((count, group) => count + group.getLayers().length, 0), zoom: map.getZoom(), data: atlas.meta });
+  window.atlasDiagnostics = () => ({ records: atlas.records.length, filtered: filtered.length, listed: listed.length, located: filtered.filter(hasCoordinates).length, points: filtered.reduce((total, record) => total + visiblePoints(record).length, 0), selected: state.selected, province: state.province, city: state.city, markerCount: markerGroup.getLayers().length, districtCount: districtGroup.getLayers().reduce((count, group) => count + group.getLayers().length, 0), zoom: map.getZoom(), data: atlas.meta });
 
   function applyPendingAtlasData() {
     const pending = window.atlasPending || {};
@@ -1666,8 +1700,7 @@ const initializeAtlas = () => {
     byId = new Map(atlas.records.map(record => [record.id, record]));
     searchIndex = new Map(atlas.records.map(record => [record.id, recordSearchText(record)]));
     filtered = filterRecords();
-    renderList();
-    elements["result-count"].textContent = number(filtered.length);
+    refreshViewportList();
     if (state.selected && byId.has(state.selected)) openDetail(state.selected, null, false);
   };
   window.atlasApplyCities = payload => {
