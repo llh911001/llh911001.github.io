@@ -721,6 +721,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       .sidebar.filters-collapsed .sidebar-top{padding-bottom:10px}
       #fullscreen{display:none}
       .compass{top:104px}
+      html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+      .workspace{position:relative;overflow:hidden}
+      .sidebar:not(.open){visibility:hidden;pointer-events:none;transition:transform .25s,visibility 0s linear .25s}
+      .sidebar.open{visibility:visible;transition:transform .25s,visibility 0s}
     }
     .map-query-links{display:flex;gap:8px;margin-top:10px}
     .map-query-links a{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;padding:7px 8px;border:1px solid #d8dccc;background:#f7f7ef;color:#5a6e59;font-size:10px;letter-spacing:.3px;text-align:center}
@@ -1453,11 +1457,19 @@ const initializeAtlas = () => {
     applyFilters(true);
   }
 
+  function syncSidebarAccessibility(open = elements.sidebar.classList.contains("open")) {
+    const hidden = window.innerWidth <= 760 && !open;
+    elements.sidebar.toggleAttribute("inert", hidden);
+    if (hidden) elements.sidebar.setAttribute("aria-hidden", "true");
+    else elements.sidebar.removeAttribute("aria-hidden");
+  }
+
   function toggleSidebar(force) {
     const open = typeof force === "boolean" ? force : !elements.sidebar.classList.contains("open");
     elements.sidebar.classList.toggle("open", open);
     elements["mobile-toggle"].setAttribute("aria-expanded", String(open));
     elements["mobile-toggle"].innerHTML = open ? "收起名录 <span>↓</span>" : "检索与名录 <span>↑</span>";
+    syncSidebarAccessibility(open);
   }
 
   function showToast(message) {
@@ -1559,6 +1571,8 @@ const initializeAtlas = () => {
   });
   document.addEventListener("fullscreenchange", () => setTimeout(() => map.invalidateSize(), 100));
   elements["mobile-toggle"].addEventListener("click", () => toggleSidebar());
+  syncSidebarAccessibility(false);
+  window.addEventListener("resize", () => syncSidebarAccessibility());
   document.addEventListener("keydown", event => {
     if (event.isComposing || searchComposing) return;
     if (event.key === "Escape") { closeDetail(); toggleSidebar(false); }
