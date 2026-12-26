@@ -722,6 +722,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
       #fullscreen{display:none}
       .compass{top:104px}
     }
+    .map-query-links{display:flex;gap:8px;margin-top:10px}
+    .map-query-links a{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;padding:7px 8px;border:1px solid #d8dccc;background:#f7f7ef;color:#5a6e59;font-size:10px;letter-spacing:.3px;text-align:center}
+    .map-query-links a:hover{border-color:#6b8275;color:var(--ink);background:#fffdf8}
   </style>
 </head>
 <body>
@@ -1368,6 +1371,30 @@ const initializeAtlas = () => {
     map.setView(center, snappedZoom, { animate: !reduceMotion });
   }
 
+  function mapQueryMarkup(record, point, cities) {
+    const keyword = record.name;
+    const region = (cities || "").split("、").find(Boolean) || record.province || "全国";
+    const amap = new URL("https://uri.amap.com/search");
+    amap.searchParams.set("keyword", keyword);
+    amap.searchParams.set("city", region);
+    amap.searchParams.set("view", "map");
+    amap.searchParams.set("src", "heritagecn");
+    amap.searchParams.set("callnative", "1");
+    if (point?.mapCoordinates) amap.searchParams.set("center", `${point.mapCoordinates[1]},${point.mapCoordinates[0]}`);
+    else if (point?.coordinates) amap.searchParams.set("center", `${point.coordinates[1]},${point.coordinates[0]}`);
+    const baidu = new URL("https://api.map.baidu.com/place/search");
+    baidu.searchParams.set("query", keyword);
+    baidu.searchParams.set("region", region);
+    baidu.searchParams.set("output", "html");
+    baidu.searchParams.set("src", "webapp.heritage.atlas");
+    if (point?.coordinates) {
+      baidu.searchParams.set("location", `${point.coordinates[0]},${point.coordinates[1]}`);
+      baidu.searchParams.set("radius", "5000");
+      baidu.searchParams.set("coord_type", "wgs84");
+    }
+    return `<div class="map-query-links"><a href="${escape(amap.href)}" target="_blank" rel="noopener noreferrer">高德地图 <span aria-hidden="true">↗</span></a><a href="${escape(baidu.href)}" target="_blank" rel="noopener noreferrer">百度地图 <span aria-hidden="true">↗</span></a></div>`;
+  }
+
   function openDetail(id, selectedPoint = null, locate = false) {
     const record = byId.get(id);
     if (!record) return;
@@ -1382,7 +1409,7 @@ const initializeAtlas = () => {
     const cities = record.cities.map(code => regionByCode.get(code)?.name).filter(Boolean).join("、");
     const coordinate = point ? `${point.coordinates[0].toFixed(6)}° N &nbsp; / &nbsp; ${point.coordinates[1].toFixed(6)}° E` : "";
     const pendingDescription = record.points.length && !point ? "当前地市没有本单位的来源参考点；其他分址的坐标仍保留。切回全部地市后可查看，不会把其他城市的点冒充本地位置。" : record.coordinateWarning || (record.rejectedPoints?.length ? "来源参考点位于名录省域之外，暂不绘制。跨省遗产可能记录的是其他段落；有些条目也可能存在坐标或同名链接错误。原始参考点保留在数据包中，待逐项核对。" : "尚未找到可核实的文物坐标。此条保留在名录中，不在地图上用行政区中心点代替。");
-    elements["detail-content"].innerHTML = `<div class="detail-top"><div class="detail-art">${heritageArtwork()}<span class="art-label">国保 / ${escape(category.name)}</span></div></div><div class="detail-body" style="--category:${category.color}"><h2 id="detail-name" tabindex="-1">${escape(record.name)}</h2><p class="detail-location">${escape(record.province)}${cities ? " / " + escape(cities) : ""}<br>${escape(record.location || "名录未注明详细所在地")}</p><div class="detail-badges"><span>${category.name}</span><span>${escape(batchLabel)}</span></div><dl class="detail-info"><dt>时代</dt><dd>${escape(record.era || "来源未注明")}</dd><dt>分类</dt><dd>${escape(record.category || "来源未注明")}</dd><dt>编号</dt><dd>${escape(record.number || "来源未注明")}</dd><dt>地市</dt><dd>${escape(cities || "待核对")}${record.cityMethod === "coordinate" ? "（按坐标落区推定）" : ""}</dd><dt>批次依据</dt><dd>${escape(batchMethod)}</dd></dl>${record.originalName !== record.name ? `<div class="component-names"><strong>名录原文</strong><br>${escape(record.originalName)}</div>` : ""}<div class="detail-divider"></div>${record.summary ? `<h3 class="detail-section-title">文物小记</h3><p class="detail-text">${escape(record.summary)}</p>` : ""}<h3 class="detail-section-title">参考坐标</h3>${point ? `<div class="detail-coordinate">${coordinate}<small>WGS84 · ${escape(point.label || record.name)}<br>${escape(point.method)}${record.points.length > 1 ? ` · 本单位有 ${record.points.length} 个来源点位` : ""}</small></div><p class="detail-source">这是文物参考点，不代表保护范围或现场入口。<a href="${safeLink(point.source)}" target="_blank" rel="noopener noreferrer">核对坐标来源 ↗</a></p>` : '<div class="detail-alert">尚未找到可核实的文物坐标。此条保留在名录中，不在地图上用行政区中心点代替。</div>'}<div class="detail-links"><a class="wiki-button" href="${safeLink(record.wikiUrl)}" target="_blank" rel="noopener noreferrer">维基百科 ↗</a><a class="source-link" href="${safeLink(record.listUrl)}" target="_blank" rel="noopener noreferrer">省级名录 ↗</a>${record.batchUrl ? `<a class="source-link" href="${safeLink(record.batchUrl)}" target="_blank" rel="noopener noreferrer">批次来源 ↗</a>` : ""}</div><p class="detail-source">本条信息整理自维基百科，保留来源版本。${record.articleRevision ? `条目版本 ${record.articleRevision}。` : ""}<br>文本依 CC BY-SA 4.0 整理，仅用于个人学习。</p></div>`;
+    elements["detail-content"].innerHTML = `<div class="detail-top"><div class="detail-art">${heritageArtwork()}<span class="art-label">国保 / ${escape(category.name)}</span></div></div><div class="detail-body" style="--category:${category.color}"><h2 id="detail-name" tabindex="-1">${escape(record.name)}</h2><p class="detail-location">${escape(record.province)}${cities ? " / " + escape(cities) : ""}<br>${escape(record.location || "名录未注明详细所在地")}</p><div class="detail-badges"><span>${category.name}</span><span>${escape(batchLabel)}</span></div><dl class="detail-info"><dt>时代</dt><dd>${escape(record.era || "来源未注明")}</dd><dt>分类</dt><dd>${escape(record.category || "来源未注明")}</dd><dt>编号</dt><dd>${escape(record.number || "来源未注明")}</dd><dt>地市</dt><dd>${escape(cities || "待核对")}${record.cityMethod === "coordinate" ? "（按坐标落区推定）" : ""}</dd><dt>批次依据</dt><dd>${escape(batchMethod)}</dd></dl>${record.originalName !== record.name ? `<div class="component-names"><strong>名录原文</strong><br>${escape(record.originalName)}</div>` : ""}<div class="detail-divider"></div>${record.summary ? `<h3 class="detail-section-title">文物小记</h3><p class="detail-text">${escape(record.summary)}</p>` : ""}<h3 class="detail-section-title">参考坐标</h3>${point ? `<div class="detail-coordinate">${coordinate}<small>WGS84 · ${escape(point.label || record.name)}<br>${escape(point.method)}${record.points.length > 1 ? ` · 本单位有 ${record.points.length} 个来源点位` : ""}</small></div><p class="detail-source">这是文物参考点，不代表保护范围或现场入口。<a href="${safeLink(point.source)}" target="_blank" rel="noopener noreferrer">核对坐标来源 ↗</a></p>` : '<div class="detail-alert">尚未找到可核实的文物坐标。此条保留在名录中，不在地图上用行政区中心点代替。</div>'}${mapQueryMarkup(record, point, cities)}<div class="detail-links"><a class="wiki-button" href="${safeLink(record.wikiUrl)}" target="_blank" rel="noopener noreferrer">维基百科 ↗</a><a class="source-link" href="${safeLink(record.listUrl)}" target="_blank" rel="noopener noreferrer">省级名录 ↗</a>${record.batchUrl ? `<a class="source-link" href="${safeLink(record.batchUrl)}" target="_blank" rel="noopener noreferrer">批次来源 ↗</a>` : ""}</div><p class="detail-source">本条信息整理自维基百科，保留来源版本。${record.articleRevision ? `条目版本 ${record.articleRevision}。` : ""}<br>文本依 CC BY-SA 4.0 整理，仅用于个人学习。</p></div>`;
     elements.detail.hidden = false;
     if (point?.sourceType === "user-provided") {
       elements.detail.querySelector(".detail-coordinate + .detail-source").textContent = isJianpingUserPoint ? "这是文物参考点，不代表保护范围或现场入口。" : `这是文物参考点，不代表保护范围或现场入口。坐标来源：${point.source}；未实测核验。`;
