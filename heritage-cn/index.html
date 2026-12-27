@@ -866,6 +866,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
   async function loadRest() {
     const pending = window.atlasPending || (window.atlasPending = {});
     try {
+      const water = await fetchJSON("data/water.json", false);
+      pending.water = water;
+      window.atlasApplyWater?.(water);
+    } catch {}
+    try {
       const records = await fetchJSON("data/records.json", false);
       pending.records = records;
       window.atlasApplyRecords?.(records);
@@ -996,6 +1001,9 @@ const initializeAtlas = () => {
   const scaleControl = L.control.scale({ position: "bottomleft", imperial: false, maxWidth: 90 }).addTo(map);
   map.createPane("regions");
   map.getPane("regions").style.zIndex = 250;
+  map.createPane("water");
+  map.getPane("water").style.zIndex = 255;
+  map.getPane("water").style.pointerEvents = "none";
   map.createPane("cities");
   map.getPane("cities").style.zIndex = 260;
   map.createPane("districts");
@@ -1008,6 +1016,7 @@ const initializeAtlas = () => {
   const labels = L.layerGroup().addTo(map);
   const cityGroup = L.layerGroup().addTo(map);
   const districtGroup = L.layerGroup().addTo(map);
+  const waterGroup = L.layerGroup().addTo(map);
   const selectionGroup = L.layerGroup().addTo(map);
   let filtered = atlas.records;
   let listed = atlas.records;
@@ -1018,6 +1027,7 @@ const initializeAtlas = () => {
   let toastTimer;
   let lastCityKey = "";
   let lastDistrictKey = "";
+  let lastWaterKey = "";
   let previousFocus = null;
   let labelFrame;
   const labelSizes = new Map();
@@ -1221,6 +1231,34 @@ const initializeAtlas = () => {
         return L.latLngBounds([bounds[1], bounds[0]], [bounds[3], bounds[2]]).intersects(viewport);
       });
     });
+  }
+
+  function waterFeatureVisible(feature) {
+    const zoom = map.getZoom();
+    if (feature.properties.kind === "lake") return true;
+    if (zoom >= 5) return true;
+    return Number(feature.properties.scalerank) <= 6 || Number(feature.properties.minZoom) <= zoom + 0.5;
+  }
+
+  function drawWater() {
+    const key = `${map.getZoom()}|${atlas.water ? atlas.water.features.length : 0}`;
+    if (lastWaterKey === key) return;
+    lastWaterKey = key;
+    waterGroup.clearLayers();
+    if (!atlas.water?.features?.length) return;
+    const zoom = map.getZoom();
+    L.geoJSON({ type: "FeatureCollection", features: atlas.water.features.filter(waterFeatureVisible) }, {
+      pane: "water",
+      interactive: false,
+      style(feature) {
+        if (feature.properties.kind === "lake") {
+          return { color: "#7f9eaa", weight: zoom < 5 ? 0.4 : 0.7, opacity: 0.8, fillColor: "#c5d7dc", fillOpacity: 0.92 };
+        }
+        const rank = Number(feature.properties.scalerank) || 8;
+        const weight = zoom < 5 ? (rank <= 3 ? 1.35 : 0.75) : (rank <= 4 ? 1.7 : 1.05);
+        return { color: "#6d97a8", weight, opacity: 0.88, fill: false };
+      }
+    }).addTo(waterGroup);
   }
 
   function createDistrictBoundaries() {
@@ -1672,6 +1710,7 @@ const initializeAtlas = () => {
     const radius = map.getZoom() < 6 ? 2.8 : 4;
     for (const recordMarkers of markers.values()) for (const marker of recordMarkers) marker.setRadius(radius);
     createCityBoundaries();
+    drawWater();
   });
   map.on("move zoom zoomend zoomanim resize", scheduleViewportList);
   map.on("moveend resize", () => { createDistrictBoundaries(); scheduleLabels(); scheduleViewportList(); });
@@ -1685,14 +1724,21 @@ const initializeAtlas = () => {
   map.fitBounds(provinces.getBounds(), { paddingTopLeft: [30, 105], paddingBottomRight: [35, 65], animate: false });
   applyFilters(Boolean(state.province || state.query));
   if (initialSelected && filtered.some(record => record.id === initialSelected)) openDetail(initialSelected, null, true);
-  window.atlasDiagnostics = () => ({ records: atlas.records.length, filtered: filtered.length, listed: listed.length, located: filtered.filter(hasCoordinates).length, points: filtered.reduce((total, record) => total + visiblePoints(record).length, 0), selected: state.selected, province: state.province, city: state.city, markerCount: markerGroup.getLayers().length, districtCount: districtGroup.getLayers().reduce((count, group) => count + group.getLayers().length, 0), zoom: map.getZoom(), data: atlas.meta });
+  window.atlasDiagnostics = () => ({ records: atlas.records.length, filtered: filtered.length, listed: listed.length, located: filtered.filter(hasCoordinates).length, points: filtered.reduce((total, record) => total + visiblePoints(record).length, 0), selected: state.selected, province: state.province, city: state.city, markerCount: markerGroup.getLayers().length, districtCount: districtGroup.getLayers().reduce((count, group) => count + group.getLayers().length, 0), waterCount: waterGroup.getLayers().length, zoom: map.getZoom(), data: atlas.meta });
 
   function applyPendingAtlasData() {
     const pending = window.atlasPending || {};
     if (pending.records) window.atlasApplyRecords(pending.records);
     if (pending.cities) window.atlasApplyCities(pending.cities);
     if (pending.districts) window.atlasApplyDistricts(pending.districts);
+    if (pending.water) window.atlasApplyWater(pending.water);
   }
+  window.atlasApplyWater = payload => {
+    if (!payload?.features) return;
+    atlas.water = payload;
+    lastWaterKey = "";
+    drawWater();
+  };
   window.atlasApplyRecords = payload => {
     if (!payload?.records) return;
     atlas.records = payload.records;
