@@ -7,4 +7,19 @@ type Props = {
   title: string;
   description: string;
 };
+
+const cloudflareWebAnalyticsBeacon = JSON.stringify({
+  token: "c660a9d0ce564f28a316cf4c97df2fd0",
+});
 ---
+
+{
+  import.meta.env.PROD && (
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon={cloudflareWebAnalyticsBeacon}
+    />
+  )
+}
