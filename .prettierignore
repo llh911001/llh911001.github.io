@@ -1,0 +1,24 @@
+# Ignore everything
+/*
+
+# Except these files & folders
+!/src
+!/public
+!/.github
+!tsconfig.json
+!astro.config.ts
+!astro-paper.config.ts
+!package.json
+!.prettierrc
+!eslint.config.js
+!README.md
+!.vscode
+
+# Ignore preserved static app, migrated posts (preserve verbatim code), and generated assets
+/public/heritage-cn
+/public/pagefind
+/public/images
+/src/content/posts
+
+# Ignore MDX files
+*.mdx
